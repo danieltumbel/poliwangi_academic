@@ -1,0 +1,35 @@
+# Laporan Praktikum Modul 03: UI Deklaratif, Widget Tree, dan State Lokal
+
+- **Nama**: Daniel Tumbel
+- **NIM**: 362558302112
+- **Kelas / Prodi**: 2B / Sarjana Terapan TRPL
+- **Mata Kuliah**: Pemrograman Perangkat Bergerak (Semester 3)
+
+---
+
+## 1. Ringkasan Aktivitas
+
+Pada praktikum Modul 03 ini, saya mempelajari konsep antarmuka deklaratif pada Flutter yang tersusun dalam _widget tree_ (_parent_ dan _child_), perbedaan `StatelessWidget` dan `StatefulWidget`, serta pengelolaan _state_ lokal menggunakan `setState()`[cite: 3, 5, 6, 7]. Saya membangun layar `DaftarTugasLayar` (`StatefulWidget`) yang memuat salinan daftar `Tugas` (`[...tugasContoh]`) pada `_DaftarTugasLayarState`, menampilkannya menggunakan `Scaffold`, `AppBar`, `ListView.builder`, dan `CheckboxListTile`, serta memperbarui status tugas secara independen per item lewat metode _immutable_ `ubahStatus()`[cite: 5, 6, 9, 12].
+
+Selain itu, saya mengamati alur _lifecycle_ objek `State` (`initState`, `build`, dan `dispose`) melalui perbandingan aksi ketuk _checkbox_, _hot reload_ (`r`), dan _hot restart_ (`R`), menguji perilaku `dispose()` menggunakan _widget test_ sementara, serta mengerjakan tugas mandiri penambahan ringkasan status tugas (`0 dari 3 selesai` hingga `1 dari 3 selesai`)[cite: 10, 12, 13, 16].
+
+## 2. Bukti Tangkapan Layar (Running App)
+
+Berikut tangkapan layar hasil implementasi dan pengujian aplikasi **Tugas Kuliah** sebelum dan sesudah tugas dicentang:
+
+![Screenshot Awal Daftar Tugas](./screenshots/modul03_awal.png)
+![Screenshot Setelah Tugas Kedua Dicentang](./screenshots/modul03_tercentang.png)
+
+## 3. Kendala yang Dihadapi & Solusinya
+
+- **Kendala**: Status centang _checkbox_ kembali kosong setelah diketuk apabila daftar dibuat ulang di dalam metode `build()`, atau tampilan layar tidak berubah ketika data `daftar[index]` diubah tanpa memanggil `setState()`[cite: 8, 9, 14]. Selain itu, saat melakukan _hot restart_ (`R`), centang yang sudah dipilih kembali ke kondisi awal[cite: 10, 13].
+- **Solusi**: Memindahkan penyimpanan `final List<Tugas> daftar = [...tugasContoh];` sebagai _field_ pada kelas `_DaftarTugasLayarState` (bukan di dalam `build()`) agar _state_ bertahan antar-_rebuild_, serta membungkus pembaruan `daftar[index] = daftar[index].ubahStatus();` di dalam `setState(() { ... })` agar Flutter menjadwalkan pemanggilan ulang `build()`[cite: 8, 9, 14]. Untuk mempertahankan _state_ saat mengubah tampilan kode, digunakan _hot reload_ (`r`), sedangkan _hot restart_ (`R`) dipahami memang memulai ulang `main()` dan membuat objek `State` baru[cite: 10, 13].
+
+## 4. Jawaban Pertanyaan Refleksi
+
+1. **Mengapa `Tugas` dibuat _immutable_, dan apa akibatnya pada cara status diubah?**
+   Kelas `Tugas` dibuat _immutable_ (seluruh _field_-nya `final`) agar objek data tidak berubah secara diam-diam oleh _widget_ lain yang sedang memegangnya[cite: 9]. Akibatnya, saat status tugas diubah, objek lama tidak dimodifikasi secara langsung, melainkan metode `ubahStatus()` mengembalikan objek `Tugas` baru dengan nilai `selesai` yang berlawanan (`!selesai`), lalu menggantikan elemen pada indeks terkait (`daftar[index] = daftar[index].ubahStatus()`) di dalam `setState()`[cite: 8, 9].
+2. **Apa yang terjadi jika `setState` dihapus tetapi data tetap diubah? Buktikan dengan mencobanya.**
+   Jika pemanggilan `setState()` dihapus dan hanya menjalankan `daftar[index] = daftar[index].ubahStatus();`, nilai di dalam list `daftar` pada memori tetap berubah, tetapi tampilan antarmuka pada layar tidak ikut berubah (kotak centang tetap terlihat kosong)[cite: 8, 12]. Hal ini terbukti saat dilakukan percobaan menghapus `setState()` pada fungsi `ubah(int index)`: mengetuk _checkbox_ tidak memperbarui tampilan karena Flutter tidak diberi tahu bahwa _state_ telah kotor dan perlu menjadwalkan pemanggilan `build()` ulang[cite: 8, 12].
+3. **Jika daftar yang sama dibutuhkan oleh dua layar, apakah _state_ lokal masih cukup? Jelaskan alasannya.**
+   Tidak cukup, karena _state_ lokal hanya hidup di dalam objek `State` milik satu _parent_ widget terdekat tempat ia dideklarasikan dan tidak dapat dibaca atau disinkronkan secara langsung oleh layar lain di luar cabang _widget tree_ tersebut[cite: 4, 10]. Jika daftar yang sama dibutuhkan oleh lebih dari satu layar, _state_ perlu dinaikkan ke level yang lebih tinggi atau dipindahkan ke pengelola _state_ bersama seperti `ChangeNotifier` (seperti yang akan diterapkan pada pertemuan berikutnya)[cite: 4, 10].
