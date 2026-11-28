@@ -1,0 +1,45 @@
+# Laporan Praktikum Modul 04: Future & REST API Dasar
+
+- **Nama**: Daniel Tumbel
+- **NIM**: 362558302112
+- **Kelas / Prodi**: 2B / Sarjana Terapan TRPL
+- **Mata Kuliah**: Pemrograman Perangkat Bergerak (Semester 3)
+
+---
+
+## 1. Ringkasan Aktivitas
+
+Pada praktikum Modul 04 ini, saya mempelajari perbedaan data lokal yang sudah tersedia saat `build()` dipanggil dengan data asinkron dari jaringan yang baru tiba setelah beberapa waktu atau berpotensi gagal[cite: 23, 24]. Saya mengimplementasikan aplikasi **Portal Pengumuman TRPL** pada Fase A menggunakan `Future`, `FutureBuilder`, dan `package:http` (`AnnouncementApi`) dengan batas waktu (`timeout`), pemisahan penanganan `TimeoutException`, `http.ClientException`, serta pengecekan `statusCode != 200`, sekaligus memetakan respons JSON ke model `Announcement` lewat `fromJson` dengan nilai cadangan yang aman[cite: 22, 24, 30, 31, 32, 36, 37].
+
+Selain itu, saya menyusun tampilan dengan empat keadaan UI (`loading`, `error`, `empty`, dan `success`) pada `AnnouncementListScreen` berurutan (`connectionState != ConnectionState.done` terlebih dahulu, lalu `snapshot.hasError`, kemudian `isEmpty` dan daftar), menyimpan `_futurePengumuman` di `initState()` (bukan di `build()`), menutup `_api.tutup()` di `dispose()`, menambahkan penyaringan kategori berbasis `where()` di memori serta penyegaran lewat tombol _refresh_ dan `RefreshIndicator`, serta mempelajari pembanding arsitektur Fase B (`Dio`, kontrak `AnnouncementRepository`, `SampleAnnouncementRepository`, dan `flutter_riverpod`)[cite: 22, 26, 28, 29, 32, 34, 42, 43, 45, 46, 51, 52, 54].
+
+## 2. Bukti Tangkapan Layar (Running App)
+
+Berikut empat tangkapan layar bukti keadaan antarmuka aplikasi **Portal Pengumuman TRPL** saat dijalankan:
+
+![Screenshot Keadaan Loading](./screenshots/modul04_loading.png)
+![Screenshot Keadaan Error](./screenshots/modul04_error.png)
+![Screenshot Keadaan Kosong (Empty)](./screenshots/modul04_empty.png)
+![Screenshot Keadaan Berhasil (Success)](./screenshots/modul04_success.png)
+
+## 3. Kendala yang Dihadapi & Solusinya
+
+- **Kendala**: Layar berisiko menampilkan indikator memuat terus-menerus apabila pemanggilan `Future` diletakkan langsung di dalam `build()`, atau memunculkan tampilan kosong padahal proses memuat belum selesai apabila `snapshot.hasError` diperiksa sebelum `connectionState`[cite: 28, 29, 32, 60]. Selain itu, kegagalan jaringan atau respons non-200 dapat tersamarkan jika error ditelan begitu saja, dan koneksi HTTP berpotensi bocor jika klien tidak ditutup saat layar dibuang[cite: 30, 31, 42, 60].
+- **Solusi**: Menyimpan `_futurePengumuman` sebagai _field_ pada `State` yang diinisialisasi di `initState()` dan diganti hanya melalui `_muatUlang()` dengan `setState()`, menjaga urutan pengecekan `snapshot.connectionState != ConnectionState.done` sebelum `snapshot.hasError`, melempar `Exception` yang jelas untuk timeout, _client exception_, maupun status selain `200`, serta menutup klien pada `dispose()`[cite: 26, 27, 29, 30, 31, 42].
+
+## 4. Jawaban Pertanyaan Refleksi
+
+1. **Perpindahan penyaringan kategori dari `build()` dengan `where()` (Fase A) ke `repository` (Fase B): apa yang menjadi lebih mudah dan apa yang menjadi lebih sulit?**
+   Pemindahan penyaringan kategori ke lapisan _repository_ membuat widget layar menjadi lebih bersih dan terlepas dari detail asal data—penyaringan bisa dilakukan di memori lokal maupun langsung sebagai parameter kueri ke _server_ tanpa mengubah kode tampilan UI[cite: 51, 53, 58, 64]. Sebaliknya, hal yang menjadi lebih sulit adalah bertambahnya lapisan abstraksi dan _boilerplate_ (kontrak _repository_, implementasi _remote_ dan _sample_, _datasource_, serta _provider_) sehingga alur data tidak lagi terpusat di satu berkas layar seperti pada Fase A dan membutuhkan pemahaman siklus _provider_ serta pengujian yang lebih berlapis[cite: 22, 51, 53, 54, 64].
+
+2. **Mengapa menulis `catch (e) { return []; }` agar aplikasi tidak pernah _crash_ justru membuat aplikasi lebih buruk, dan apa yang seharusnya dilakukan?**
+   Menulis `catch (e) { return []; }` menyamarkan kegagalan teknis (seperti putusnya koneksi internet, _timeout_, status HTTP error, atau respons JSON rusak) menjadi seolah-olah _request_ berhasil dan memang tidak ada data sama sekali[cite: 30, 31, 60, 64]. Akibatnya, pengguna melihat _empty state_ tanpa informasi penyebab maupun tombol _Coba Lagi_ yang tepat, dan pengembang kehilangan visibilitas terhadap error yang terjadi[cite: 28, 30, 31, 60, 64]. Seharusnya error spesifik ditangkap dan dilempar kembali sebagai `Exception` dengan pesan yang jelas agar `FutureBuilder` masuk ke _error state_ (`snapshot.hasError`) dan menyediakan opsi coba lagi[cite: 28, 30, 31, 60].
+
+3. **Mengapa Fase A tidak membutuhkan penyalinan list `const` (`List.of`), sedangkan Fase B membutuhkannya?**
+   Pada Fase A, `AnnouncementApi` hanya membaca dan mengembalikan daftar hasil pemetaan data contoh tanpa melakukan operasi mutasi seperti penambahan atau penghapusan elemen pada list tersebut[cite: 36, 37, 58, 64]. Sebaliknya, pada Fase B, `SampleAnnouncementRepository` menyimpan data lokal untuk operasi yang dapat memodifikasi koleksi (seperti `addAnnouncement` yang menambahkan item ke daftar di memori), sedangkan `Announcement.getSampleAnnouncements()` mengembalikan list `const` yang bersifat _unmodifiable_ sehingga memanggil `.add()` langsung akan melempar `UnsupportedError` saat _runtime_ meski `flutter analyze` lolos[cite: 51, 58, 64].
+
+4. **Mengapa perilaku _retry_ otomatis Riverpod 3 dipilih sebagai bawaan, dan kapan justru merugikan?**
+   Perilaku _retry_ otomatis dengan _exponential backoff_ dipilih sebagai bawaan karena gangguan jaringan sementara sering terjadi di perangkat _mobile_, sehingga mencoba ulang secara otomatis membantu memulihkan _request_ tanpa intervensi langsung pengguna[cite: 55, 64]. Namun, perilaku ini dapat merugikan saat menjalankan _unit_ atau _widget test_ untuk menguji skenario error—karena _provider_ terus mencoba ulang hingga batas _retry_ sehingga pengujian bisa menggantung atau memakan waktu lama—serta ketika terjadi error permanen atau pembatasan _rate limit_/_kuota_ yang seharusnya tidak diulang otomatis[cite: 55, 60, 64].
+
+5. **Jika _endpoint_ pengumuman kampus hanya boleh dipanggil sekali per hari karena kuota, apakah `FutureBuilder` di Fase A masih layak, dan apa perubahan paling sedikit agar kuota tidak terlampaui?**
+   `FutureBuilder` di Fase A masih dapat dipakai untuk menampilkan _state_ dari `Future`, tetapi pola mem
