@@ -1,0 +1,38 @@
+# Laporan Praktikum Modul 05: Form, Validasi, dan Navigasi Antarlayar
+
+- **Nama**: Daniel Tumbel
+- **NIM**: 362558302112
+- **Kelas / Prodi**: 2B / Sarjana Terapan TRPL
+- **Mata Kuliah**: Pemrograman Perangkat Bergerak (Semester 3)
+
+---
+
+## 1. Ringkasan Aktivitas
+
+Pada praktikum Modul 05 ini, saya mempelajari mekanisme *route stack* pada `Navigator` melalui operasi `push` dan `pop`, pengiriman data ke layar tujuan melalui konstruktor, serta penerimaan hasil dari layar form menggunakan `Navigator.push<Tugas>` dan `await`[cite: 66, 68, 69, 71]. Saya menyusun `FormTugasLayar` dengan `Form`, `GlobalKey<FormState>`, dan `TextEditingController` (yang dilepas lewat `dispose()`), memakai ulang aturan validasi `galatJudul` dari pertemuan sebelumnya, merapikan judul dengan `trim()`, dan membedakan tiga alur interaksi: simpan judul tidak valid (`< 4` karakter), simpan judul valid, serta batal atau kembali lewat *AppBar* yang mengembalikan `null`[cite: 67, 70, 71, 76].
+
+Selain itu, saya menambahkan `DetailTugasLayar` (`StatelessWidget`), memperbarui `DaftarTugasLayar` dan `KartuTugas` agar mengetuk badan kartu membuka detail sementara mengetuk *checkbox* hanya mengubah status tanpa membuka detail, memeriksa `mounted` setelah `await` sebelum memanggil `setState()` atau `ScaffoldMessenger`, serta menambahkan umpan balik *SnackBar* `"Tugas ditambahkan"` pada tugas mandiri tingkat 1[cite: 67, 70, 71, 72, 75, 79].
+
+## 2. Bukti Tangkapan Layar (Running App)
+
+Berikut tangkapan layar hasil pengujian alur form, validasi, daftar tugas, dan layar detail:
+
+![Screenshot Form Validasi Gagal](./screenshots/modul05_validasi_gagal.png)
+![Screenshot Daftar Setelah Simpan & SnackBar](./screenshots/modul05_tersimpan.png)
+![Screenshot Layar Detail Tugas](./screenshots/modul05_detail.png)
+
+## 3. Kendala yang Dihadapi & Solusinya
+
+- **Kendala**: Form berisiko tertutup dengan judul kosong apabila `validate()` tidak diperiksa sebelum `Navigator.pop()`, judul dapat tersimpan dengan spasi berlebih jika tidak di-`trim()`, item dapat muncul ganda jika `daftar.add` dilakukan di dua tempat, atau muncul galat penggunaan `context` / `setState` setelah proses asinkron apabila `mounted` tidak diperiksa[cite: 69, 70, 71, 77].
+- **Solusi**: Memanggil `_form.currentState?.validate()` di `_simpan()` sebelum menutup *route*, merapikan input dengan `trim()` saat membuat objek `Tugas`, menambahkan item hanya di dalam `setState` pada `DaftarTugasLayar` setelah memeriksa `if (!mounted || hasil == null) return;`, serta memisahkan callback *checkbox* dan *tap* kartu[cite: 69, 70, 71, 72, 77].
+
+## 4. Jawaban Pertanyaan Refleksi
+
+1. **Mengapa aturan judul ditulis sekali sebagai `galatJudul` dan tidak disalin ke form? Apa risikonya jika ada dua salinan?**
+   Aturan validasi dipusatkan pada `galatJudul` agar menjadi satu sumber kebenaran (*single source of truth*) yang konsisten antara model/domain dan antarmuka form[cite: 66, 70]. Jika aturan disalin ke dua tempat terpisah, muncul risiko inkonsistensi saat salah satu aturan diubah—misalnya batas panjang minimal karakter atau penanganan spasi berbeda antara form dan validasi lain—sehingga bug validasi sulit dilacak dan pemeliharaan menjadi lebih rawan salah[cite: 66, 70, 71].
+
+2. **Apa yang terjadi pada isi daftar selama form terbuka? Jelaskan dengan Gambar 5.2.**
+   Berdasarkan alur *route stack* pada `Navigator`, saat layar daftar diketuk tombol tambah, `Navigator.push` menumpuk `FormTugasLayar` di atas route `DaftarTugasLayar` yang sudah ada[cite: 68, 69]. Karena `DaftarTugasLayar` tidak dikeluarkan dari tumpukan dan tetap berada di bawah layar form, objek `State` beserta isi `daftar` di dalamnya tetap bertahan dan tidak dibangun ulang dari awal selama form terbuka, lalu tampil kembali setelah `FormTugasLayar` di-`pop`[cite: 68, 69].
+
+3. **Jika tugas yang sama perlu diubah dari layar detail dan terlihat berubah di daftar, pola apa yang diperlukan? Bandingkan dengan `ChangeNotifier` pada pertemuan 10.**
+   Jika perubahan pada layar detail harus langsung tercermin di daftar, diperlukan *state* bersama atau mekanisme notifikasi perubahan di luar *state* lokal satu layar saja, karena *state* lokal di `DaftarTugasLayar` hanya terkelola di layar tersebut dan layar detail hanya menerima salinan/objek lewat konstruktor[cite: 66, 71, 81]. Dibandingkan dengan `ChangeNotifier` (seperti pada pertemuan 10), `ChangeNotifier` menyimpan *state* di objek bersama yang dapat dibaca dan dimutasi oleh lebih dari satu layar lalu memanggil `notifyListeners()` agar pendengar terkait memperbarui tampilan secara terpusat, sedangkan pola `push<T>` + `pop(hasil)` pada modul ini hanya cocok untuk mengembalikan satu hasil saat layar baru ditutup[cite: 66, 69, 71, 81].
